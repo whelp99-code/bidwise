@@ -1,0 +1,36 @@
+{
+  "name": "public-procurement-ai-platform",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "better-auth": "1.7.3",
+    "kysely": "0.29.5",
+    "pg": "8.23.0"
+  },
+  "scripts": {
+    "document:worker:install": "npm ci --prefix scripts/document-worker --ignore-scripts --omit=optional --no-audit --no-fund",
+    "document:process": "node scripts/process-tender-documents.mjs",
+    "start": "node src/server.mjs",
+    "test": "node --test scripts/*.test.mjs tests/*.test.mjs",
+    "test:workflow": "node --test tests/workflow.test.mjs tests/ui-contract.test.mjs && echo PRODUCT_WORKFLOW_OK",
+    "test:security": "node --test tests/security.test.mjs && echo SECURITY_OK",
+    "test:recovery": "node --test tests/recovery.test.mjs && echo RECOVERY_OK",
+    "test:recommendation": "node --test tests/recommendation.test.mjs && echo RECOMMENDATION_OK",
+    "test:ai-safety": "node --test tests/ai-safety.test.mjs && echo AI_SAFETY_OK",
+    "test:ingestion": "node --test tests/ingestion.test.mjs && echo INGESTION_OK",
+    "verify:baseline": "node scripts/verify-baseline.mjs",
+    "verify:openapi": "node --test scripts/procurement-smoke.test.mjs && node --env-file-if-exists=.env.local scripts/verify-openapi.mjs",
+    "verify:release": "node --env-file-if-exists=.env.local scripts/verify-release.mjs",
+    "verify:qa-environment": "node scripts/verify-qa-environment.mjs",
+    "data:smoke": "node --env-file-if-exists=.env.local scripts/procurement-smoke.mjs",
+    "verify:uat": "node scripts/verify-uat.mjs",
+    "verify:docs": "node scripts/verify-doc-links.mjs",
+    "verify:traceability": "node scripts/verify-traceability.mjs",
+    "verify:operation-contract": "node scripts/verify-operation-contract.mjs",
+    "verify:evolution": "node scripts/verify-evolution-rounds.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

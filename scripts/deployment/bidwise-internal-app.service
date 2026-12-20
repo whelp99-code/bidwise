@@ -1,0 +1,15 @@
+[Unit]
+Description=Bidwise internal validation application
+Requires=bidwise-internal-db.service
+After=bidwise-internal-db.service
+[Service]
+WorkingDirectory=/home/exampleuser/example/projects/bidwise-internal/app
+Environment=PORT=4327
+Environment=DATA_MODE=LIVE
+Environment=DATABASE_URL=postgresql://exampleuser@localhost/bidwise_internal?host=/home/exampleuser/example/projects/bidwise-internal/socket&port=55439
+EnvironmentFile=/home/exampleuser/example/projects/bidwise-internal/session.env
+ExecStart=/usr/bin/node src/server.mjs
+Restart=on-failure
+UMask=0077
+[Install]
+WantedBy=default.target

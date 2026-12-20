@@ -1,0 +1,77 @@
+/* A closed fixed drawer must not enlarge the page scroll area. */
+.drawer[aria-hidden="true"] {
+  display: none;
+}
+
+/* Preserve complete provenance values while allowing narrow drawer layouts. */
+.drawer-content,
+.drawer-section,
+.metadata,
+.metadata dd {
+  min-width: 0;
+}
+
+.metadata dd,
+.revision-hash {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 760px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .tenders-section {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-wrap table {
+    min-width: 100%;
+    table-layout: fixed;
+  }
+
+  .table-wrap th,
+  .table-wrap td {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .table-wrap th {
+    font-size: 9px;
+  }
+
+  .table-wrap .row-action {
+    white-space: nowrap;
+  }
+
+  .table-wrap th:nth-child(1) { width: 40%; }
+  .table-wrap th:nth-child(2) { width: 20%; }
+  .table-wrap th:nth-child(4) { width: 12%; }
+  .table-wrap th:nth-child(5) { width: 16%; }
+  .table-wrap th:nth-child(6) { width: 12%; }
+  .table-wrap th:nth-child(3),
+  .table-wrap td:nth-child(3) {
+    display: none;
+  }
+
+  .drawer-content {
+    padding: 18px 16px;
+  }
+
+  .metadata {
+    grid-template-columns: minmax(84px, 34%) minmax(0, 1fr);
+  }
+}

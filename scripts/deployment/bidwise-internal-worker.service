@@ -1,0 +1,14 @@
+[Unit]
+Description=Bidwise internal collection worker (daily policy gated)
+Requires=bidwise-internal-db.service
+After=bidwise-internal-db.service
+[Service]
+WorkingDirectory=/home/exampleuser/example/projects/bidwise-internal/app
+Environment=DATABASE_URL=postgresql://exampleuser@localhost/bidwise_internal?host=/home/exampleuser/example/projects/bidwise-internal/socket&port=55439
+ExecStart=/usr/bin/node --env-file=.env.local scripts/ingestion-run.mjs watch --interval-seconds 60
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=45
+UMask=0077
+[Install]
+WantedBy=default.target

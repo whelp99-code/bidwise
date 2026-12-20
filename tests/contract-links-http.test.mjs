@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {randomUUID} from 'node:crypto';
+import {createWorkspaceHttp} from '../src/server/workspace-http.mjs';
+import {WorkflowError} from '../src/domain/workflow.mjs';
+import {contractLinkHttpFixture} from './helpers/contract-link-fixture.mjs';
+const tid='a'.repeat(64),cid='b'.repeat(64);
+async function stub(t,{missing=false}={}){
+ let workspace,active=true,calls=[],error=null;const principal={organizationId:randomUUID(),actorId:randomUUID()},sid=randomUUID();
+ const server=createServer((req,res)=>workspace.handle(req,res,{pathname:new URL(req.url,origin).pathname,requestId:randomUUID()}));await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin=`http://127.0.0.1:${server.address().port}`;t.after(()=>{server.closeAllConnections();return new Promise(r=>server.close(r));});
+ const operation=async args=>{calls.push(args);if(error)throw error;return {recorded:null};};
+ workspace=createWorkspaceHttp({kernel:{resolvePrincipal:async()=>active?principal:null,auth:{api:{getSession:async()=>active?{user:{id:principal.actorId},session:{id:sid}}:null}}},readRepository:{list:async()=>{},get:async()=>{}},workflowRepository:{execute:async()=>{}},...(missing?{}:{contractLinkRepository:{get:operation,execute:operation}}),origin,csrfSecret:'synthetic'.repeat(5)});
+ const csrf=(await (await fetch(origin+'/api/v1/session')).json()).csrfToken;
+ return {origin,route:`${origin}/api/v1/tenders/${tid}/contract-link`,principal,calls,active:v=>active=v,error:v=>error=v,post:(body,headers={})=>fetch(`${origin}/api/v1/tenders/${tid}/contract-link`,{method:'POST',headers:{origin,'content-type':'application/json','x-csrf-token':csrf,...headers},body:typeof body==='string'?body:JSON.stringify(body)})};
+}
+test('contract link HTTP validates method, query, CSRF, JSON, identity and error projection',async t=>{
+ const x=await stub(t),command={type:'REVOKE',requestId:randomUUID(),expectedVersion:1,payload:{reason:'Synthetic correction'}};
+ let r=await fetch(x.route+`?contractId=${cid}&beforeVersion=2`);assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);assert.equal(r.headers.get('x-content-type-options'),'nosniff');assert.deepEqual(x.calls.at(-1),{principal:x.principal,tenderId:tid,contractId:cid,beforeVersion:2});
+ const baseline=x.calls.length;
+ for(const suffix of ['?role=Admin','?beforeVersion=0','?beforeVersion=01','?beforeVersion=-1','?beforeVersion=1.5','?beforeVersion=2147483648','?beforeVersion=1&beforeVersion=2','?contractId=bad','?contractId='+cid+'&contractId='+cid])assert.equal((await fetch(x.route+suffix)).status,400,suffix);
+ assert.equal((await fetch(x.route,{method:'DELETE'})).status,405);
+ assert.equal((await fetch(x.route,{headers:{origin:'https://other.invalid'}})).status,403);
+ assert.equal((await fetch(x.route,{headers:{'sec-fetch-site':'cross-site'}})).status,403);
+ assert.equal((await x.post(command,{'x-csrf-token':''})).status,403);assert.equal((await x.post(command,{origin:''})).status,403);
+ assert.equal((await x.post(command,{'content-type':'text/plain'})).status,415);assert.equal((await x.post('{')).status,400);assert.equal((await x.post(' '.repeat(17*1024))).status,413);
+ assert.equal((await x.post({...command,principal:x.principal})).status,400);assert.equal(x.calls.length,baseline);
+ r=await x.post(command);assert.equal(r.status,200);assert.deepEqual(x.calls.at(-1),{principal:x.principal,tenderId:tid,command});
+ assert.equal((await fetch(x.route+'?beforeVersion=1',{method:'POST'})).status,400);
+ x.error(new WorkflowError('FORBIDDEN'));assert.equal((await fetch(x.route)).status,403);
+ x.error(new Error('PRIVATE_SQL_CONNECTION_DETAIL'));r=await fetch(x.route);assert.equal(r.status,503);assert.ok(!(await r.text()).includes('PRIVATE_SQL'));
+ const before=x.calls.length;x.active(false);assert.equal((await fetch(x.route)).status,401);assert.equal((await x.post(command)).status,401);assert.equal(x.calls.length,before);
+ const unavailable=await stub(t,{missing:true});assert.equal((await fetch(unavailable.route)).status,503);
+});
+test('owned PG/native SESSION and MFA: contract approve, replace, revoke, replay and role loss',{skip:process.env.CONTRACT_LINK_PG_TEST!=='1',timeout:60000},async t=>{
+ const x=await contractLinkHttpFixture(t),cookies=r=>r.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');
+ assert.equal((await fetch(x.route)).status,401);
+ const login=await x.auth('/sign-in/email',{email:x.user.email,password:x.password}),pre=cookies(login);assert.equal(login.status,200);assert.equal((await fetch(x.route,{headers:{cookie:pre}})).status,401);
+ assert.equal((await x.auth('/two-factor/enable',{password:x.password,method:'totp'},pre)).status,200);
+ const verified=await x.auth('/two-factor/verify-totp',{code:await x.otp()},pre),cookie=cookies(verified);assert.equal(verified.status,200);
+ const get=url=>fetch(url??x.route,{headers:{cookie}}),csrf=(await (await get(x.origin+'/api/v1/session')).json()).csrfToken;
+ const post=command=>fetch(x.route,{method:'POST',headers:{cookie,origin:x.origin,'content-type':'application/json','x-csrf-token':csrf},body:JSON.stringify(command)});
+ let response=await get();assert.equal(response.status,200);assert.equal((await response.json()).effectiveStatus,'NOT_RECORDED');
+ const command=x.approve();response=await post(command);assert.equal(response.status,200);assert.equal((await response.json()).recorded.version,1);assert.equal((await (await post(command)).json()).replayed,true);
+ assert.equal((await post({...command,payload:{...command.payload,reason:'Different body'}})).status,409);
+ assert.equal((await post(x.approve(1,1))).status,200);assert.equal((await post({type:'REVOKE',expectedVersion:2,requestId:randomUUID(),payload:{reason:'Correction'}})).status,200);
+ response=await get();assert.match(response.headers.get('cache-control'),/no-store/);let body=await response.json();assert.equal(body.effectiveStatus,'REVOKED');assert.equal(body.officialVerification,'UNKNOWN');assert.deepEqual(body.history.map(v=>v.version),[3,2,1]);assert.ok(!JSON.stringify(body).includes('company contract checked for QA'));
+ await x.role('Viewer');assert.equal((await post(command)).status,403);body=await (await get()).json();assert.ok(body.history.every(v=>v.reason===null));assert.equal(body.capabilities.review,false);
+ await x.pool.query('UPDATE workflow_member SET active=false WHERE organization_id=$1 AND actor_id=$2',[x.principal.organizationId,x.user.id]);assert.equal((await get()).status,401);
+ await x.auth('/sign-out',{},cookie);assert.equal((await get()).status,401);
+});

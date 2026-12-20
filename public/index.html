@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bidwise | 입찰 업무 공간</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/responsive-fixes.css" />
+    <link rel="stylesheet" href="/session.css" />
+    <link rel="stylesheet" href="/company-profile.css" />
+    <link rel="stylesheet" href="/workspace-dashboard.css" />
+    <link rel="stylesheet" href="/workflow-detail.css" />
+    <link rel="stylesheet" href="/contract-references.css" />
+    <link rel="stylesheet" href="/grounded-analysis.css" />
+    <link rel="stylesheet" href="/generative-review.css" />
+    <link rel="stylesheet" href="/document-review.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+    <section id="sessionGate" aria-live="polite">인증 상태를 확인하는 중입니다.</section>
+    <div id="dataProvenance" class="synthetic-banner" role="status" hidden>데이터 출처 확인 중</div>
+    <div class="app-shell" hidden>
+      <aside class="sidebar" aria-label="주 메뉴">
+        <a class="brand" href="#dashboard" aria-label="Bidwise 대시보드"><span class="brand-mark">B</span> Bidwise</a>
+        <nav><a class="nav-link active" href="#dashboard">오늘의 업무</a><a class="nav-link" href="#tenders">입찰 탐색</a><a class="nav-link" href="#saved">관심 공고</a><a class="nav-link" href="#memos">내 메모</a></nav>
+        <div class="sidebar-footer"><span class="source-dot" aria-hidden="true"></span><span>소스 상태: <strong id="sourceHealth">확인 중</strong></span></div>
+      </aside>
+      <header class="mobile-header"><a class="brand" href="#dashboard"><span class="brand-mark">B</span> Bidwise</a><span id="mobileHealth" class="health-pill">소스 확인 중</span></header>
+      <main id="main-content" tabindex="-1">
+        <header class="page-header">
+          <div><p class="eyebrow">TODAY · 내부 업무 우선순위</p><h1>오늘의 입찰 업무</h1><p class="subtle" id="todayText">업무 신호를 불러오는 중입니다.</p><p class="subtle" id="sourceTiming">수집 원천 시각을 확인 중입니다.</p></div>
+          <button class="button secondary" id="refreshButton" type="button">새로고침</button>
+        </header>
+        <section class="kpi-grid" aria-label="오늘의 핵심 지표">
+          <article class="kpi-card"><span>오늘 신규</span><strong id="kpiNew">—</strong><small>오늘 확인이 필요한 공고</small></article>
+          <article class="kpi-card urgent"><span>마감 임박</span><strong id="kpiUrgent">—</strong><small>우선 검토 기준 72시간</small></article>
+          <article class="kpi-card"><span>검토 미결</span><strong id="kpiUndecided">—</strong><small>의사결정 대기</small></article>
+          <article class="kpi-card teal"><span>관심 · 참여</span><strong id="kpiInterested">—</strong><small>진행 중인 내부 상태</small></article>
+          <article class="kpi-card muted"><span>제외</span><strong id="kpiExcluded">—</strong><small>규칙 또는 내부 제외</small></article>
+        </section>
+        <section class="content-grid" aria-label="오늘의 우선 업무">
+          <article class="brief-card"><div class="section-heading"><div><p class="eyebrow">RULE DAILY BRIEF</p><h2>오늘의 판단 보조</h2></div><span class="source-tag internal">규칙 기반</span></div><p id="dailyBrief">우선순위 브리프를 불러오는 중입니다.</p><p class="safety-note">추천 결과는 내부 검토 보조입니다. 원문 공고와 근거를 확인한 뒤 결정하세요.</p></article>
+          <aside class="notices-card" aria-label="우선 알림"><div class="section-heading"><h2>우선 알림</h2><span class="source-tag internal">내부 우선순위</span></div><ul id="noticeList" class="notice-list"><li>알림을 불러오는 중입니다.</li></ul></aside>
+        </section>
+        <section id="tenders" class="tenders-section" aria-labelledby="tenders-heading">
+          <div class="section-heading"><div><p class="eyebrow">PRIORITY QUEUE</p><h2 id="tenders-heading">우선 검토 공고</h2></div><span id="resultCount" class="result-count" aria-live="polite"></span></div>
+          <form id="filterForm" class="filters" aria-label="입찰 공고 필터">
+            <label class="search-field"><span class="sr-only">공고 검색</span><input id="searchInput" name="q" type="search" placeholder="공고명, 기관, 키워드 검색" /></label>
+            <label>분류<select name="category"><option value="">전체 분류</option><option>용역</option><option>물품</option><option>공사</option></select></label>
+            <label>지역<input name="region" type="text" list="regionOptions" placeholder="전체 지역" /></label>
+            <datalist id="regionOptions"><option value="서울"></option><option value="경기"></option><option value="부산"></option><option value="대구"></option><option value="인천"></option><option value="전국"></option></datalist>
+            <label>내부 상태<select name="status"><option value="">전체 상태</option><option value="NEW">신규</option><option value="REVIEW">검토</option><option value="INTERESTED">관심</option><option value="HOLD">보류</option><option value="PARTICIPATING">참여</option><option value="EXCLUDED">제외</option><option value="COMPLETED">완료</option></select></label>
+            <label>관심 여부<select name="favorite"><option value="">전체</option><option value="true">관심만</option><option value="false">미등록만</option></select></label>
+            <label>최소 금액<input name="minAmount" type="number" min="0" step="10000" inputmode="numeric" placeholder="원" /></label>
+            <label>최대 금액<input name="maxAmount" type="number" min="0" step="10000" inputmode="numeric" placeholder="원" /></label>
+            <label>마감 시작<input name="deadlineFrom" type="datetime-local" /></label>
+            <label>마감 종료<input name="deadlineTo" type="datetime-local" /></label>
+            <label>정렬<select name="sort"><option value="score" selected>추천점수순</option><option value="deadline">마감순</option><option value="amount">금액순</option></select></label>
+            <label>순서<select name="order"><option value="desc" selected>내림차순</option><option value="asc">오름차순</option></select></label>
+            <button class="button" type="submit">적용</button><button id="resetFilters" class="button text" type="reset">초기화</button>
+          </form>
+          <div id="tableState" class="table-state" aria-live="polite">공고 목록을 불러오는 중입니다.</div>
+          <div class="table-wrap"><table><caption class="sr-only">입찰 우선 검토 목록</caption><thead><tr><th scope="col">공고 · 발주기관</th><th scope="col">마감</th><th scope="col">예산</th><th scope="col">추천</th><th scope="col">내부 상태</th><th scope="col"><span class="sr-only">상세</span></th></tr></thead><tbody id="tenderRows"></tbody></table></div>
+        </section>
+      </main>
+    </div>
+    <aside id="detailDrawer" class="drawer" aria-labelledby="drawerTitle" aria-hidden="true" role="dialog" aria-modal="true" hidden>
+      <div class="drawer-header"><div><p class="eyebrow">공고 상세</p><h2 id="drawerTitle">공고를 선택하세요</h2></div><button id="closeDrawer" class="icon-button" type="button" aria-label="상세 패널 닫기">×</button></div>
+      <div id="drawerContent" class="drawer-content"></div>
+    </aside><div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+    <div id="toast" class="toast" aria-live="polite" role="status"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

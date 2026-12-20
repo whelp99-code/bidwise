@@ -1,0 +1,19 @@
+[hidden] { display: none !important; }
+#sessionGate { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--canvas, #f5f2ea); color: var(--ink, #172033); }
+.session-card { width: min(100%, 440px); padding: 24px; border: 1px solid var(--border, #d9d5cc); border-radius: 12px; background: var(--surface, #fffdf8); box-shadow: 0 1px 2px rgba(23,32,51,.06), 0 8px 24px rgba(23,32,51,.05); }
+.session-eyebrow { margin: 0 0 8px; color: var(--teal, #15736d); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.session-card h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; }
+.session-copy { margin: 12px 0 20px; color: var(--muted, #657080); font-size: 14px; line-height: 1.55; }
+.session-form, .session-setup { display: grid; gap: 16px; }
+.session-form label, .session-setup label { display: grid; gap: 8px; font-size: 14px; font-weight: 500; }
+.session-form input, .session-setup input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border, #d9d5cc); border-radius: 8px; background: var(--control, #f8f6f0); color: inherit; font: inherit; }
+.session-form input[type="checkbox"], .session-setup input[type="checkbox"] { width: 18px; min-height: 18px; accent-color: var(--teal, #15736d); }
+.session-form label:has(input[type="checkbox"]), .session-setup label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 400; }
+.session-form input:focus-visible, .session-setup input:focus-visible, .session-card button:focus-visible { outline: 3px solid color-mix(in srgb, var(--teal, #15736d) 35%, transparent); outline-offset: 2px; }
+.session-card .button { min-height: 44px; }
+.session-error { margin: 0 0 16px; color: var(--danger, #b42318); font-size: 14px; line-height: 1.5; }
+.session-safety { margin: 20px 0 0; color: var(--muted, #657080); font-size: 12px; line-height: 1.5; }
+.session-setup pre { overflow: auto; margin: 0; padding: 12px; border-radius: 8px; background: var(--control, #f8f6f0); font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+.session-ready { margin: 0; color: var(--teal, #15736d); font-weight: 600; }
+@media (max-width: 360px) { #sessionGate { padding: 16px; } .session-card { padding: 20px; } }
+@media (prefers-reduced-motion: no-preference) { .session-card { animation: session-in 160ms cubic-bezier(.23,1,.32,1); } @keyframes session-in { from { opacity: 0; transform: translateY(4px); } } }

@@ -1,0 +1,1 @@
+{"type":"object","properties":{"title":{"type":"string"},"amount":{"type":"integer"},"requiredDocument":{"type":"string"}},"required":["title","amount","requiredDocument"],"additionalProperties":false}

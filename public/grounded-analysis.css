@@ -1,0 +1,7 @@
+#grounded-analysis{overflow-wrap:anywhere}
+#grounded-analysis h4{margin-top:20px}
+#grounded-analysis details{margin:8px 0;padding:10px;background:var(--surface-soft,#f6f8fa);border-radius:6px}
+#grounded-analysis summary{cursor:pointer;min-height:44px}
+#grounded-analysis button{min-height:44px;min-width:44px;white-space:normal}
+#grounded-analysis blockquote{margin:12px 0;padding-left:12px;border-left:3px solid #b9c4cf;white-space:pre-wrap}
+#grounded-analysis small{display:block;color:var(--muted,#526477);line-height:1.6}

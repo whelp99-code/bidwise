@@ -1,0 +1,1 @@
+{"schemaVersion":1,"status":"NOT_RUN","scenarios":["dashboard loads","health aggregates","tender list","filter category","filter region","filter status","filter amount","sort score","sort deadline","detail loads","AI draft","AI quarantine","favorite","review transition","hold transition","memo add","memo delete","restart persistence","authorization deny","synthetic provenance"]}

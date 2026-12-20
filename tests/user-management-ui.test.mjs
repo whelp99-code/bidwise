@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {mountUserManagement,validateManagedUsers} from '../public/user-management.js';
+import {workspaceHarness,deferred,tick} from './helpers/workspace-dom.mjs';
+const organizationId=randomUUID(),actorId=randomUUID(),at='2026-09-10T00:00:00.000Z';
+const row=(id=randomUUID())=>({id,name:'Synthetic <img onerror=x>',email:'qa@example.invalid',emailVerified:true,mfaEnabled:true,role:'Viewer',active:true,version:0});
+const response=items=>({organizationId,actorId,asOf:at,items,nextAfterId:null});
+test('refresh cannot switch organization or authenticated actor and clears prior users',async()=>{
+ for(const key of ['organizationId','actorId'])for(const permissionStatus of [null,401,403,404]){
+  const h=harness();try{
+   h.calls[0].resolve(response([row()]));await tick();
+   if(permissionStatus){void h.panel.refresh();h.calls.at(-1).reject({status:permissionStatus});await tick();}
+   await h.button('사용자 새로고침').fire('click');
+   h.calls.at(-1).resolve({...response([{...row(),email:'other@example.invalid'}]),[key]:randomUUID()});await tick();
+   assert.equal(h.list.children.length,1);assert.equal(h.role.disabled,true);
+   assert(!h.list.children.some(n=>n.textContent.includes('other@example.invalid')));
+   assert.equal(h.button('사용자 새로고침').disabled,true);
+   const count=h.calls.length;await h.panel.refresh();assert.equal(h.calls.length,count);
+  }finally{h.panel.dispose();}
+ }
+});
+test('uncertain or in-flight user requests allow explicit logout and disposal without claiming rollback',async()=>{const h=harness();assert.equal(h.panel.canLeave(),false);assert.equal(h.panel.canLogout(),true);h.panel.dispose();h.calls[0].resolve(response([row()]));await tick();assert.equal(h.host.children.length,0);const pending=harness(),r=row();pending.calls[0].resolve(response([r]));await tick();pending.list.value=r.id;await pending.list.fire('change');pending.role.value='Analyst';await pending.role.fire('change');await pending.button('사용자 변경 저장').fire('click');assert.equal(pending.panel.canLogout(),true);pending.calls[1].reject({status:503});await tick();assert.equal(pending.panel.canLeave(),false);assert.equal(pending.panel.canLogout(),true);pending.panel.dispose();assert.equal(pending.host.children.length,0);});
+function harness(){const h=workspaceHarness(),calls=[],self=[];const host=h.document.createElement('div'),panel=mountUserManagement({host,request:(path,options)=>{const d=deferred();calls.push({path,options,...d});return d.promise;},csrf:()=> 'synthetic',onSelfChanged:()=>self.push(true),confirm:()=>true});const button=text=>h.created.find(n=>n.type==='button'&&n.textContent===text),selects=h.created.filter(n=>n.type==='select');return {...h,host,panel,calls,self,button,list:selects[0],role:selects[1],active:selects[2],reason:selects[3]};}
+test('Admin DTO validates ordering, page cursor and types; display text remains literal',()=>{const r=row();assert.equal(validateManagedUsers(response([r])).items[0].name,r.name);for(const v of [response([r,r]),response([{...r,role:'System'}]),response([{...r,version:-1}]),response([{...r,active:'true'}]),{...response([r]),nextAfterId:r.id}])assert.throws(()=>validateManagedUsers(v));});
+test('management freezes exact ambiguous request, then GETs current state; 403 erases all PII',async()=>{const h=harness(),r=row();h.calls[0].resolve(response([r]));await tick();h.list.value=r.id;await h.list.fire('change');h.role.value='Analyst';await h.role.fire('change');await h.button('사용자 변경 저장').fire('click');await tick();const c=JSON.parse(h.calls[1].options.body);assert.equal(c.actorId,r.id);assert.equal(c.payload.reason,'ROLE_ADJUSTMENT');h.calls[1].reject({status:503});await tick();assert.equal(h.role.disabled,true);assert.equal(h.button('동일 사용자 요청 재시도').hidden,false);void h.button('동일 사용자 요청 재시도').fire('click');await tick();assert.equal(h.calls[2].options.body,h.calls[1].options.body);h.calls[2].resolve({item:{id:r.id,role:'Analyst',active:true,version:1,updatedAt:at,updatedBy:actorId},selfChanged:false,replayed:true});await tick();h.calls[3].resolve(response([{...r,role:'Reviewer',version:2}]));await tick();assert.equal(h.list.value,'');h.list.value=r.id;await h.list.fire('change');assert.equal(h.role.value,'Reviewer');assert.equal(h.button('동일 사용자 요청 재시도').hidden,true);await h.button('사용자 새로고침').fire('click');h.calls[4].reject({status:403});await tick();assert.equal(h.list.children.length,1);assert.equal(h.role.disabled,true);assert.equal(h.reason.value,'ROLE_ADJUSTMENT');assert.deepEqual(h.sinks,{innerHTML:0,outerHTML:0,insertAdjacentHTML:0});h.panel.dispose();});
+test('self change reports session loss and late disposed responses never restore names',async()=>{const h=harness(),r={...row(actorId),role:'Admin'};h.calls[0].resolve(response([r]));await tick();h.list.value=r.id;await h.list.fire('change');h.role.value='Reviewer';await h.role.fire('change');await h.button('사용자 변경 저장').fire('click');h.calls[1].resolve({item:{id:r.id,role:'Reviewer',active:true,version:1,updatedAt:at,updatedBy:actorId},selfChanged:true,replayed:false});await tick();assert.equal(h.self.length,1);assert.equal(h.list.children.length,1);h.panel.dispose();const late=harness();late.panel.dispose();late.calls[0].resolve(response([row()]));await tick();assert.equal(late.host.children.length,0);assert(!late.allText().includes('qa@example.invalid'));});

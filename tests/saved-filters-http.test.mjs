@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {contractLinkHttpFixture} from './helpers/contract-link-fixture.mjs';
+const enabled=process.env.SAVED_FILTER_PG_TEST==='1';
+test('owned native SESSION/MFA saved filter API enforces CSRF, identity, JSON, role and persisted shared CRUD',{skip:!enabled,timeout:60000},async t=>{
+ const x=await contractLinkHttpFixture(t),url=x.origin+'/api/v1/saved-filters',cookies=r=>r.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');
+ assert.equal((await fetch(url)).status,401);const pre=cookies(await x.auth('/sign-in/email',{email:x.user.email,password:x.password}));assert.equal((await fetch(url,{headers:{cookie:pre}})).status,401);
+ assert.equal((await x.auth('/two-factor/enable',{password:x.password,method:'totp'},pre)).status,200);const verified=await x.auth('/two-factor/verify-totp',{code:await x.otp()},pre);assert.equal(verified.status,200);const cookie=cookies(verified),get=path=>fetch(path??url,{headers:{cookie}}),csrf=(await (await get(x.origin+'/api/v1/session')).json()).csrfToken;
+ const headers={cookie,origin:x.origin,'content-type':'application/json','x-csrf-token':csrf},post=(command,extra={})=>fetch(url,{method:'POST',headers:{...headers,...extra},body:typeof command==='string'?command:JSON.stringify(command)});
+ const c={type:'SAVE',id:randomUUID(),expectedVersion:0,requestId:randomUUID(),payload:{name:'합성 공유 조건',query:{keyword:'Synthetic',amountMin:'0'}}};
+ for(const query of ['?organizationId='+randomUUID(),'?role=Admin','?cursor=x'])assert.equal((await get(url+query)).status,400);
+ assert.equal((await fetch(url,{method:'DELETE',headers:{cookie}})).status,405);assert.equal((await post(c,{'x-csrf-token':''})).status,403);assert.equal((await post(c,{origin:'https://other.invalid'})).status,403);assert.equal((await post(c,{'sec-fetch-site':'cross-site'})).status,403);
+ assert.equal((await post(c,{'content-type':'text/plain'})).status,415);assert.equal((await post('{')).status,400);assert.equal((await post(' '.repeat(17*1024))).status,413);assert.equal((await post({...c,principal:x.principal})).status,400);
+ let r=await post(c);assert.equal(r.status,200);assert.equal((await r.json()).item.version,1);assert.equal((await (await post(c)).json()).replayed,true);
+ const update={...c,expectedVersion:1,requestId:randomUUID(),payload:{name:'수정 조건',query:{favorite:'false'}}};assert.equal((await post(update)).status,200);assert.equal((await (await post(c)).json()).item.version,1);
+ r=await get();assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);assert.equal((await r.json()).items[0].version,2);
+ await x.role('Viewer');assert.equal((await post(c)).status,403);assert.equal((await (await get()).json()).capabilities.write,false);await x.role('Reviewer');
+ const del={type:'DELETE',id:c.id,expectedVersion:2,requestId:randomUUID(),payload:{}};r=await post(del);assert.equal(r.status,200);let result=await r.json();assert.equal(result.item.name,null);assert.equal(result.item.query,null);assert.equal((await (await post(del)).json()).replayed,true);assert.equal((await (await get()).json()).items.length,0);
+ await x.pool.query('UPDATE workflow_member SET active=false WHERE organization_id=$1 AND actor_id=$2',[x.principal.organizationId,x.user.id]);assert.equal((await get()).status,401);
+});

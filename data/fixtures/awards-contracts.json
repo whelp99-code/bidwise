@@ -1,0 +1,11 @@
+{
+  "cursor": "2026-09-05T00:00:00.000Z",
+  "awards": [
+    { "id": "syn-award-001", "bidNoticeNo": "syn-tender-001", "businessType": "공사", "awardSequence": "1", "winner": "가상조명 주식회사", "amount": 181000000, "awardedAt": "2026-09-19T01:00:00.000Z", "status": "AWARDED" },
+    { "id": "syn-award-orphan", "bidNoticeNo": "missing-notice", "businessType": "용역", "awardSequence": "1", "winner": "UNKNOWN", "status": "UNKNOWN" }
+  ],
+  "contracts": [
+    { "id": "syn-contract-001", "contractExternalId": "SYN-C-001", "bidNoticeNo": "syn-tender-001", "businessType": "공사", "organization": "가상시 푸른도시과", "vendors": ["가상조명 주식회사"], "amount": 181000000, "period": "2026-10-01/2026-12-31", "status": "ACTIVE" },
+    { "id": "syn-contract-orphan", "contractExternalId": "SYN-C-UNKNOWN", "organization": "UNKNOWN", "status": "UNKNOWN" }
+  ]
+}

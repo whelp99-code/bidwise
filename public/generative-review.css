@@ -1,0 +1,19 @@
+#generative-review{overflow-wrap:anywhere;min-width:0}
+#generative-review>h3{font-size:18px;font-weight:750;color:var(--ink);margin-bottom:12px}
+#generative-review h4{font-size:14px;font-weight:700;margin:0 0 8px}
+#generative-review button,#generative-review summary{min-height:44px;min-width:44px;white-space:normal}
+#generative-review button:disabled{opacity:.55;cursor:not-allowed}
+#generative-review button:not(:disabled):active{transform:translateY(1px)}
+#generative-review .generative-review-note{padding:12px;background:var(--amber-soft);color:var(--ink);border-radius:8px;font-size:12px;line-height:1.6}
+#generative-review [role=status]{margin:16px 0;color:var(--muted);line-height:1.6}
+#generative-review .generative-job-list article{padding:16px;margin:12px 0;background:var(--canvas);border-radius:8px}
+#generative-review .generative-job-list p{margin-bottom:8px}
+#generative-review .generative-job-list button{margin-top:12px}
+#generative-review .generative-draft>section{margin:24px 0}
+#generative-review .generative-draft>section>h4{color:var(--teal)}
+#generative-review details{padding:12px;background:var(--canvas);border-radius:8px;margin:12px 0}
+#generative-review summary{cursor:pointer;font-weight:600;align-content:center;line-height:1.6}
+#generative-review summary:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#generative-review blockquote{margin:12px 0;padding:8px 12px;border-left:3px solid var(--teal);background:var(--surface);white-space:pre-wrap;line-height:1.7}
+#generative-review small{display:block;line-height:1.7;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){#generative-review button:not(:disabled):active{transform:none}}

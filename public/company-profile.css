@@ -1,0 +1,35 @@
+.company-profile{margin:0 0 24px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
+.company-profile summary{padding:16px;font-size:18px;font-weight:700;min-height:44px;cursor:pointer;color:var(--navy)}
+.company-profile summary:hover{background:var(--teal-soft)}
+.company-panel{padding:0 16px 16px}.company-panel h2{margin:8px 0 16px}.company-panel h3{margin:24px 0 12px}.company-panel h4{margin:0 0 8px}
+.company-panel .control-row{margin:16px 0}.company-panel fieldset{min-width:0;border:0;padding:16px 0;margin:0}.company-panel legend{font-size:16px;font-weight:700;padding:0}
+.company-panel label{display:grid;gap:8px;margin-bottom:12px}.company-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.company-panel input,.company-panel textarea,.company-panel select{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);font:inherit;min-width:0}
+.company-panel textarea{min-height:96px;resize:vertical}.company-panel input[type=checkbox]{width:20px;min-height:20px;accent-color:var(--teal)}
+.company-panel label:has(input[type=checkbox]){display:flex;align-items:center;gap:12px;min-height:44px}.company-panel label:has(input[type=checkbox]) input{flex-shrink:0}
+.company-panel button{min-height:44px}.company-panel button:disabled{opacity:.55;cursor:not-allowed}.company-fact{padding:16px;margin:12px 0;background:var(--canvas);border-left:3px solid var(--line)}
+.company-fact h4{white-space:pre-wrap;overflow-wrap:anywhere}
+.company-status{min-height:24px;font-weight:600;font-variant-numeric:tabular-nums;margin:16px 0}.company-error{color:var(--danger)}
+.company-evidence{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;padding:16px;background:var(--surface);border:1px solid var(--line);font:13px/1.6 ui-monospace,monospace}
+.company-panel .safety-note{margin:8px 0 16px}.company-panel .subtle{margin:8px 0}.company-reviews{border-top:1px solid var(--line)}
+.company-identity{margin:16px 0 24px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--canvas);min-width:0}
+.company-identity h3{margin:0 0 12px;font-size:18px}.company-identity .identity-state{color:var(--navy);font-size:18px;margin:16px 0 8px}
+.company-identity>button,.company-identity fieldset>button{margin:4px 8px 4px 0;white-space:normal}.company-identity input,.company-identity textarea,.company-identity select{background:var(--surface)}
+.company-identity summary{font-size:16px;padding:12px 0}.company-identity [hidden]{display:none!important}
+@media(max-width:600px){.company-identity{padding:12px}.company-identity button{width:100%;margin-right:0}}
+@media(max-width:600px){.company-grid{grid-template-columns:minmax(0,1fr)}.company-panel{padding:0 12px 12px}.company-fact{padding:12px}.company-panel .control-row button{width:100%}}
+.tender-conditions { min-width: 0; }
+.tender-conditions fieldset { min-width: 0; border: 0; padding: 0; margin: 24px 0; }
+.tender-conditions legend { font-weight: 650; margin-bottom: 12px; }
+.tender-conditions label { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.tender-conditions input, .tender-conditions select, .tender-conditions textarea { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; font: inherit; }
+.tender-conditions input[type=checkbox] { width: 24px; }
+.tender-conditions textarea { min-height: 88px; resize: vertical; }
+.tender-conditions button { min-height: 44px; margin: 4px 4px 4px 0; white-space: normal; }
+.tender-conditions .condition-group { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.tender-conditions .condition-group summary { font-weight: 650; min-height: 44px; cursor: pointer; }
+.tender-conditions .condition-fields, .tender-conditions .condition-branch { padding: 12px; background: var(--canvas); }
+.tender-conditions .condition-branch { margin-bottom: 16px; border-left: 2px solid var(--teal); }
+.tender-conditions .condition-clause { margin: 16px 0; }
+.tender-conditions .condition-status { font-weight: 600; }
+.tender-conditions p { overflow-wrap: anywhere; }

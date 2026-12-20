@@ -1,0 +1,9 @@
+[Unit]
+Description=Bidwise internal isolated PostgreSQL
+[Service]
+Environment=LD_LIBRARY_PATH=/home/exampleuser/.local/pg-bootstrap/extract16/usr/lib/x86_64-linux-gnu
+ExecStart=/home/exampleuser/.local/pg-bootstrap/extract16/usr/lib/postgresql/16/bin/postgres -D /home/exampleuser/example/projects/bidwise-internal/pgdata -k /home/exampleuser/example/projects/bidwise-internal/socket -p 55439 -c listen_addresses=
+Restart=on-failure
+UMask=0077
+[Install]
+WantedBy=default.target
