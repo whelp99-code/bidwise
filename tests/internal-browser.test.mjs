@@ -1,3 +1,5 @@
+import {createOTP} from '@better-auth/utils/otp';
+import {base32} from '@better-auth/utils/base32';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -14,7 +16,8 @@ test('internal invitation through offboarding in Chromium',{skip:!process.env.QA
  const click=(page,name)=>page.getByRole('button',{name,exact:true}).click();
  for(const p of [admin,member])p.setDefaultTimeout(6000);
  admin.on('dialog',dialog=>dialog.accept());
- async function login(page,mail,pw,id,enroll){
+ const authenticators=new WeakMap();
+ async function login(page,mail,pw,enroll){
   await page.goto(x.origin);
   await page.fill('#sessionEmail',mail);
   await page.fill('#sessionPassword',pw);
@@ -22,15 +25,17 @@ test('internal invitation through offboarding in Chromium',{skip:!process.env.QA
   if(enroll){
    await page.fill('#enrollPassword',pw);
    await click(page,'등록 정보 보기');
+   const key=await page.inputValue('#totpSecret');
+   authenticators.set(page,createOTP(new TextDecoder().decode(base32.decode(key))));
    await page.check('#setupConfirmed');
    await click(page,'인증 코드 입력');
   }
   await page.waitForSelector('#totpCode');
-  await page.fill('#totpCode',await x.otp(id));
+  await page.fill('#totpCode',await authenticators.get(page).totp());
   await click(page,'코드 확인');
   await page.waitForSelector('#workspaceLogout');
  }
- await login(admin,x.user.email,x.password,x.user.id,true);
+ await login(admin,x.user.email,x.password,true);
  await admin.click('#invitation-management summary');
  await admin.fill('#invitation-email',email);
  await admin.selectOption('#invitation-role','Analyst');
@@ -45,7 +50,7 @@ test('internal invitation through offboarding in Chromium',{skip:!process.env.QA
  await click(member,'내부 계정 생성');
  await member.getByText(/계정이 생성되었습니다/).waitFor();
  const {rows:[{id}]}=await x.pool.query('SELECT id FROM auth_user WHERE email=$1',[email]);
- await login(member,email,password,id,true);
+ await login(member,email,password,true);
  const status=async path=>(await member.request.get(x.origin+path)).status();
  assert.equal(await status('/api/v1/session'),200);
  assert.equal(await status('/api/v1/users'),403);
@@ -68,7 +73,7 @@ test('internal invitation through offboarding in Chromium',{skip:!process.env.QA
   assert.equal((await saved).status(),200);
   assert.equal(await status('/api/v1/session'),401);
   assert.equal((await x.pool.query('SELECT 1 FROM auth_session WHERE "userId"=$1',[id])).rowCount,0);
-  if(active)await login(member,email,password,id,false);
+  if(active)await login(member,email,password,false);
  }
  const org=x.principal.organizationId;
  assert.deepEqual((await x.pool.query('SELECT organization_id,role,active FROM workflow_member WHERE actor_id=$1',[id])).rows,[{organization_id:org,role:'Viewer',active:false}]);
