@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
@@ -429,4 +429,38 @@ test("optional MFA admits a password session only while the member stays active"
     for (const server of servers) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); }
     await database.end();
   }
+});
+
+test("optional MFA still requires TOTP from a member who enrolled it", { skip: !configured }, async () => {
+  const database = await setup();
+  let server;
+  try {
+    const app = await serverFor((baseURL) => createAuthKernel({ pool: database.authPool, secret, baseURL, organizationId, allowInsecureLocalhost: true, mfaRequired: false })); server = app.server;
+    const context = await app.kernel.auth.$context;
+    const passwordOnlyCookie = async (userId) => {
+      const session = await context.internalAdapter.createSession(userId);
+      const signature = createHmac("sha256", secret).update(session.token).digest("base64");
+      return `bidwise.session_token=${encodeURIComponent(`${session.token}.${signature}`)}`;
+    };
+    const principal = (sessionCookie) => app.kernel.resolvePrincipal(new Request(app.origin, { headers: { cookie: sessionCookie } }));
+    const plain = await addUser(app.kernel, database);
+    assert.deepEqual(await principal(await passwordOnlyCookie(plain.user.id)), { organizationId, actorId: plain.user.id });
+    const account = await addUser(app.kernel, database);
+    const first = await post(app.origin, "/sign-in/email", { email: account.user.email, password: account.userPassword });
+    assert.equal(first.status, 200);
+    const enable = await post(app.origin, "/two-factor/enable", { password: account.userPassword, method: "totp" }, cookie(first));
+    assert.equal(enable.status, 200);
+    const { backupCodes } = await enable.json();
+    const encrypted = (await database.query("SELECT secret FROM auth_two_factor WHERE \"userId\"=$1", [account.user.id])).rows[0].secret;
+    const otp = createOTP(await symmetricDecrypt({ key: secret, data: encrypted }));
+    assert.equal((await post(app.origin, "/two-factor/verify-totp", { code: await otp.totp() }, cookie(first))).status, 200);
+    assert.equal(await principal(await passwordOnlyCookie(account.user.id)), null);
+    await expireRateLimit(database);
+    const challenge = await post(app.origin, "/sign-in/email", { email: account.user.email, password: account.userPassword });
+    assert.equal(challenge.status, 200);
+    assert.equal(await principal(cookie(challenge)), null);
+    const verified = await post(app.origin, "/two-factor/verify-backup-code", { code: backupCodes[0] }, cookie(challenge));
+    assert.equal(verified.status, 200);
+    assert.deepEqual(await principal(cookie(verified)), { organizationId, actorId: account.user.id });
+  } finally { await close(database, server); }
 });

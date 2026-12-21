@@ -160,7 +160,7 @@ export function createAuthKernel(input) {
         const expiresAt = new Date(session.session.expiresAt);
         if (Number.isNaN(createdAt.getTime()) || Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() || expiresAt.getTime() > createdAt.getTime() + 28800 * 1000) return null;
         const membership = await transactions.pool.query(
-          "SELECT 1 FROM auth_session s JOIN auth_user u ON u.id=s.\"userId\" JOIN workflow_member m ON m.actor_id=u.id WHERE s.id=$1 AND s.\"userId\"=$2 AND ($5::boolean IS FALSE OR (s.\"mfaVerified\"=true AND u.\"twoFactorEnabled\"=true)) AND s.\"expiresAt\">CURRENT_TIMESTAMP AND u.\"emailVerified\"=true AND m.organization_id=$3 AND m.active=true AND m.role = ANY($4::text[])",
+          "SELECT 1 FROM auth_session s JOIN auth_user u ON u.id=s.\"userId\" JOIN workflow_member m ON m.actor_id=u.id WHERE s.id=$1 AND s.\"userId\"=$2 AND ((s.\"mfaVerified\"=true AND u.\"twoFactorEnabled\"=true) OR ($5::boolean IS FALSE AND u.\"twoFactorEnabled\" IS NOT TRUE)) AND s.\"expiresAt\">CURRENT_TIMESTAMP AND u.\"emailVerified\"=true AND m.organization_id=$3 AND m.active=true AND m.role = ANY($4::text[])",
           [session.session.id, session.user.id, organizationId, MEMBER_ROLES, mfaRequired],
         );
         return membership.rowCount === 1 ? { organizationId, actorId: session.user.id } : null;
