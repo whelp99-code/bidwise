@@ -403,3 +403,30 @@ test("auth kernel migrates idempotently and enforces membership, eight-hour sess
     assert.equal((await database.query("SELECT count(*)::int AS count FROM workflow_member WHERE actor_id='33333333-3333-4333-8333-333333333333'")).rows[0].count, 1);
   } finally { await close(database, server); }
 });
+
+test("factory rejects a non-boolean MFA requirement before DB access", () => {
+  const unused = { query() { throw new Error("DB must not be used"); }, connect() { throw new Error("DB must not be used"); } };
+  assert.throws(() => createAuthKernel({ pool: unused, secret, baseURL: "https://bidwise.example.invalid", organizationId, mfaRequired: "false" }), /AUTH_CONFIG_INVALID/);
+});
+
+test("optional MFA admits a password session only while the member stays active", { skip: !configured }, async () => {
+  const database = await setup();
+  const servers = [];
+  try {
+    const appFor = async (mfaRequired) => { const app = await serverFor((baseURL) => createAuthKernel({ pool: database.authPool, secret, baseURL, organizationId, allowInsecureLocalhost: true, mfaRequired })); servers.push(app.server); return app; };
+    const optional = await appFor(false);
+    const required = await appFor(true);
+    const account = await addUser(optional.kernel, database);
+    const login = await post(optional.origin, "/sign-in/email", { email: account.user.email, password: account.userPassword });
+    assert.equal(login.status, 200);
+    const sessionCookie = cookie(login);
+    const principal = (app) => app.kernel.resolvePrincipal(new Request(app.origin, { headers: { cookie: sessionCookie } }));
+    assert.deepEqual(await principal(optional), { organizationId, actorId: account.user.id });
+    assert.equal(await principal(required), null);
+    await database.query("UPDATE workflow_member SET active=false WHERE actor_id=$1", [account.user.id]);
+    assert.equal(await principal(optional), null);
+  } finally {
+    for (const server of servers) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); }
+    await database.end();
+  }
+});

@@ -29,7 +29,7 @@ function render(title, detail, content, error = "") {
   card.append(eyebrow, heading, copy);
   if (error) { const note = document.createElement("p"); note.className = "session-error"; note.role = "alert"; note.textContent = error; card.append(note); }
   if (content) card.append(content);
-  const safety = document.createElement("p"); safety.className = "session-safety"; safety.textContent = "회사 회원 계정과 인증 앱으로만 확인합니다."; card.append(safety);
+  const safety = document.createElement("p"); safety.className = "session-safety"; safety.textContent = "회사 회원 계정으로만 로그인할 수 있습니다."; card.append(safety);
   root.append(card); heading.focus();
 }
 function form(fields, submit, onSubmit) {
@@ -48,7 +48,7 @@ function signIn(reason = "") {
     { id: "sessionEmail", name: "email", label: "회사 이메일", type: "email", autocomplete: "username", required: true, maxLength: 254 },
     { id: "sessionPassword", name: "password", label: "비밀번호", type: "password", autocomplete: "current-password", required: true, minLength: 1, maxLength: 128 },
     { id: "sessionRemember", name: "rememberMe", label: "이 기기에서 로그인 유지", type: "checkbox" },
-  ], "로그인", async (node) => { const next = await api("/api/auth/sign-in/email", { method: "POST", body: JSON.stringify({ email: node.email.value, password: node.password.value, rememberMe: node.rememberMe.checked }) }); next.next === "VERIFY_MFA" ? verify() : enroll(); }), reason);
+  ], "로그인", async (node) => { const next = await api("/api/auth/sign-in/email", { method: "POST", body: JSON.stringify({ email: node.email.value, password: node.password.value, rememberMe: node.rememberMe.checked }) }); next.next === "VERIFY_MFA" ? verify() : next.next === "CHECK_SESSION" ? checkSession() : enroll(); }), reason);
 }
 function enroll(error = "") {
   render("인증 앱 등록", "인증 앱을 연결해 업무 접근을 보호합니다.", form([{ id: "enrollPassword", name: "password", label: "현재 비밀번호", type: "password", autocomplete: "current-password", required: true, minLength: 12, maxLength: 128 }], "등록 정보 보기", async (node) => {
