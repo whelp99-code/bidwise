@@ -20,7 +20,7 @@ const target = { host: "/tmp/bidwise-pg-live03-socket", port: "55437", database:
 const configured = process.env.PGTEST_HOST === target.host && process.env.PGTEST_PORT === target.port && process.env.PGWORKFLOW_TEST_DATABASE === target.database;
 const pg = configured ? await import("pg") : null;
 async function port() { const server = createServer(); server.listen(0, "127.0.0.1"); await once(server, "listening"); const value = server.address().port; await new Promise((resolve) => server.close(resolve)); return value; }
-async function start({ member = true, mfa = false, upstream, dbError = false, onDownstream = () => {} } = {}) {
+async function start({ member = true, mfa = false, mfaRequired, upstream, dbError = false, onDownstream = () => {} } = {}) {
   const number = await port(); const origin = `http://127.0.0.1:${number}`; let enabled = mfa; let signedOut = false; let queries = 0;
   const pool = { async query(sql, args) { queries += 1; onDownstream("query"); if (dbError) throw new Error("DB"); assert.match(sql, /workflow_member/); assert.deepEqual(args.slice(1), [org, ["Viewer", "Analyst", "Reviewer", "Admin"]]); return { rowCount: member ? 1 : 0 }; } };
   const kernel = {
@@ -37,9 +37,9 @@ async function start({ member = true, mfa = false, upstream, dbError = false, on
         signedOut = true; return Response.json({ success: true }, { headers });
       },
     },
-    async resolvePrincipal({ headers }) { onDownstream("resolvePrincipal"); return headers.get("cookie") === "session=valid" && enabled && !signedOut ? { organizationId: org, actorId: actor } : null; },
+    async resolvePrincipal({ headers }) { onDownstream("resolvePrincipal"); return headers.get("cookie") === "session=valid" && (enabled || mfaRequired === false) && !signedOut ? { organizationId: org, actorId: actor } : null; },
   };
-  const sessionHttp = createSessionHttp({ kernel, pool, origin, organizationId: org });
+  const sessionHttp = createSessionHttp({ kernel, pool, origin, organizationId: org, ...(mfaRequired === undefined ? {} : { mfaRequired }) });
   const server = await createAppServer({ authMode: "SESSION", dataMode: "LIVE", liveRepository: { readState() { throw new Error("must not read"); } }, sessionHttp, workflowRepository: {} });
   server.listen(number, "127.0.0.1"); await once(server, "listening");
   return { origin, server, queries: () => queries };
@@ -82,6 +82,22 @@ test("SESSION returns only safe login, enrollment, MFA, session, and logout stat
     assert.deepEqual((await call(app.origin, "/api/auth/sign-out", { method: "POST", cookie: "session=valid", body: {} })).body, { next: "SIGN_IN" });
     assert.deepEqual((await call(app.origin, "/api/session", { cookie: "session=valid" })).body, { state: "SIGN_IN", workspaceReady: false });
   } finally { await close(app.server); }
+});
+
+test("SESSION without required MFA sends a password sign-in straight to a ready session", async () => {
+  const kernel = { auth: { handler() {}, api: { getSession() {} } }, resolvePrincipal() {} };
+  assert.throws(() => createSessionHttp({ kernel, pool: { query() {} }, origin: "http://127.0.0.1:4327", organizationId: org, mfaRequired: "false" }), /SESSION_CONFIG_INVALID/);
+  const app = await start({ mfaRequired: false });
+  try {
+    const login = await call(app.origin, "/api/auth/sign-in/email", { method: "POST", body: { email: "member@example.invalid", password: "correct-password" } });
+    assert.equal(login.response.status, 200); assert.deepEqual(login.body, { next: "CHECK_SESSION" });
+    assert.deepEqual((await call(app.origin, "/api/session", { cookie: "session=valid" })).body, { state: "READY", workspaceReady: false });
+    assert.equal((await call(app.origin, "/api/auth/two-factor/enable", { method: "POST", cookie: "session=valid", body: { password: "correct-password" } })).response.status, 403);
+    assert.deepEqual((await call(app.origin, "/api/auth/sign-out", { method: "POST", cookie: "session=valid", body: {} })).body, { next: "SIGN_IN" });
+    assert.deepEqual((await call(app.origin, "/api/session", { cookie: "session=valid" })).body, { state: "SIGN_IN", workspaceReady: false });
+  } finally { await close(app.server); }
+  const outsider = await start({ mfaRequired: false, member: false });
+  try { assert.equal((await call(outsider.origin, "/api/session", { cookie: "session=valid" })).response.status, 403); } finally { await close(outsider.server); }
 });
 
 test("SESSION rejects malformed, forged, cross-origin, and legacy requests without downstream work", async () => {

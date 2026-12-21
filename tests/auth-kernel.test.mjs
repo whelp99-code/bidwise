@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
@@ -401,5 +401,66 @@ test("auth kernel migrates idempotently and enforces membership, eight-hour sess
     assert.equal(replacement.id.length > 0, true);
     assert.equal((await database.query("SELECT count(*)::int AS count FROM source_record WHERE id='auth-source'")).rows[0].count, 1);
     assert.equal((await database.query("SELECT count(*)::int AS count FROM workflow_member WHERE actor_id='33333333-3333-4333-8333-333333333333'")).rows[0].count, 1);
+  } finally { await close(database, server); }
+});
+
+test("factory rejects a non-boolean MFA requirement before DB access", () => {
+  const unused = { query() { throw new Error("DB must not be used"); }, connect() { throw new Error("DB must not be used"); } };
+  assert.throws(() => createAuthKernel({ pool: unused, secret, baseURL: "https://bidwise.example.invalid", organizationId, mfaRequired: "false" }), /AUTH_CONFIG_INVALID/);
+});
+
+test("optional MFA admits a password session only while the member stays active", { skip: !configured }, async () => {
+  const database = await setup();
+  const servers = [];
+  try {
+    const appFor = async (mfaRequired) => { const app = await serverFor((baseURL) => createAuthKernel({ pool: database.authPool, secret, baseURL, organizationId, allowInsecureLocalhost: true, mfaRequired })); servers.push(app.server); return app; };
+    const optional = await appFor(false);
+    const required = await appFor(true);
+    const account = await addUser(optional.kernel, database);
+    const login = await post(optional.origin, "/sign-in/email", { email: account.user.email, password: account.userPassword });
+    assert.equal(login.status, 200);
+    const sessionCookie = cookie(login);
+    const principal = (app) => app.kernel.resolvePrincipal(new Request(app.origin, { headers: { cookie: sessionCookie } }));
+    assert.deepEqual(await principal(optional), { organizationId, actorId: account.user.id });
+    assert.equal(await principal(required), null);
+    await database.query("UPDATE workflow_member SET active=false WHERE actor_id=$1", [account.user.id]);
+    assert.equal(await principal(optional), null);
+  } finally {
+    for (const server of servers) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); }
+    await database.end();
+  }
+});
+
+test("optional MFA still requires TOTP from a member who enrolled it", { skip: !configured }, async () => {
+  const database = await setup();
+  let server;
+  try {
+    const app = await serverFor((baseURL) => createAuthKernel({ pool: database.authPool, secret, baseURL, organizationId, allowInsecureLocalhost: true, mfaRequired: false })); server = app.server;
+    const context = await app.kernel.auth.$context;
+    const passwordOnlyCookie = async (userId) => {
+      const session = await context.internalAdapter.createSession(userId);
+      const signature = createHmac("sha256", secret).update(session.token).digest("base64");
+      return `bidwise.session_token=${encodeURIComponent(`${session.token}.${signature}`)}`;
+    };
+    const principal = (sessionCookie) => app.kernel.resolvePrincipal(new Request(app.origin, { headers: { cookie: sessionCookie } }));
+    const plain = await addUser(app.kernel, database);
+    assert.deepEqual(await principal(await passwordOnlyCookie(plain.user.id)), { organizationId, actorId: plain.user.id });
+    const account = await addUser(app.kernel, database);
+    const first = await post(app.origin, "/sign-in/email", { email: account.user.email, password: account.userPassword });
+    assert.equal(first.status, 200);
+    const enable = await post(app.origin, "/two-factor/enable", { password: account.userPassword, method: "totp" }, cookie(first));
+    assert.equal(enable.status, 200);
+    const { backupCodes } = await enable.json();
+    const encrypted = (await database.query("SELECT secret FROM auth_two_factor WHERE \"userId\"=$1", [account.user.id])).rows[0].secret;
+    const otp = createOTP(await symmetricDecrypt({ key: secret, data: encrypted }));
+    assert.equal((await post(app.origin, "/two-factor/verify-totp", { code: await otp.totp() }, cookie(first))).status, 200);
+    assert.equal(await principal(await passwordOnlyCookie(account.user.id)), null);
+    await expireRateLimit(database);
+    const challenge = await post(app.origin, "/sign-in/email", { email: account.user.email, password: account.userPassword });
+    assert.equal(challenge.status, 200);
+    assert.equal(await principal(cookie(challenge)), null);
+    const verified = await post(app.origin, "/two-factor/verify-backup-code", { code: backupCodes[0] }, cookie(challenge));
+    assert.equal(verified.status, 200);
+    assert.deepEqual(await principal(cookie(verified)), { organizationId, actorId: account.user.id });
   } finally { await close(database, server); }
 });

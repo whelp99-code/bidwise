@@ -40,10 +40,10 @@ function boundedExpiry(createdAt, expiresAt) {
 }
 
 export function createAuthKernel(input) {
-  const { pool, secret, baseURL, organizationId: suppliedOrganizationId, allowInsecureLocalhost = false } = input ?? {};
+  const { pool, secret, baseURL, organizationId: suppliedOrganizationId, allowInsecureLocalhost = false, mfaRequired = true } = input ?? {};
   const organizationId = typeof suppliedOrganizationId === "string" ? suppliedOrganizationId.toLowerCase() : suppliedOrganizationId;
   const origin = validConfig({ pool, secret, baseURL, organizationId, allowInsecureLocalhost });
-  if (!origin) throw new TypeError("AUTH_CONFIG_INVALID");
+  if (!origin || typeof mfaRequired !== "boolean") throw new TypeError("AUTH_CONFIG_INVALID");
   const transactions = createAuthTransactions(pool);
 
   const rawAuth = betterAuth({
@@ -155,13 +155,13 @@ export function createAuthKernel(input) {
       await ready();
       return await transactions.run(async () => {
         const session = await rawAuth.api.getSession({ headers: new Headers({ cookie }), query: { disableCookieCache: true, disableRefresh: true } });
-        if (!session || !UUID.test(session.user?.id) || !UUID.test(session.session?.id) || !session.user.emailVerified || session.user.twoFactorEnabled !== true) return null;
+        if (!session || !UUID.test(session.user?.id) || !UUID.test(session.session?.id) || !session.user.emailVerified || (mfaRequired && session.user.twoFactorEnabled !== true)) return null;
         const createdAt = new Date(session.session.createdAt);
         const expiresAt = new Date(session.session.expiresAt);
         if (Number.isNaN(createdAt.getTime()) || Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() || expiresAt.getTime() > createdAt.getTime() + 28800 * 1000) return null;
         const membership = await transactions.pool.query(
-          "SELECT 1 FROM auth_session s JOIN auth_user u ON u.id=s.\"userId\" JOIN workflow_member m ON m.actor_id=u.id WHERE s.id=$1 AND s.\"userId\"=$2 AND s.\"mfaVerified\"=true AND s.\"expiresAt\">CURRENT_TIMESTAMP AND u.\"emailVerified\"=true AND u.\"twoFactorEnabled\"=true AND m.organization_id=$3 AND m.active=true AND m.role = ANY($4::text[])",
-          [session.session.id, session.user.id, organizationId, MEMBER_ROLES],
+          "SELECT 1 FROM auth_session s JOIN auth_user u ON u.id=s.\"userId\" JOIN workflow_member m ON m.actor_id=u.id WHERE s.id=$1 AND s.\"userId\"=$2 AND ((s.\"mfaVerified\"=true AND u.\"twoFactorEnabled\"=true) OR ($5::boolean IS FALSE AND u.\"twoFactorEnabled\" IS NOT TRUE)) AND s.\"expiresAt\">CURRENT_TIMESTAMP AND u.\"emailVerified\"=true AND m.organization_id=$3 AND m.active=true AND m.role = ANY($4::text[])",
+          [session.session.id, session.user.id, organizationId, MEMBER_ROLES, mfaRequired],
         );
         return membership.rowCount === 1 ? { organizationId, actorId: session.user.id } : null;
       });

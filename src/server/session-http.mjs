@@ -64,9 +64,10 @@ function safeAuthSuccess(value) {
     value.user && typeof value.user === "object" && !Array.isArray(value.user);
 }
 
-export function createSessionHttp({ kernel, pool, origin, organizationId, workspaceHttp } = {}) {
+export function createSessionHttp({ kernel, pool, origin, organizationId, workspaceHttp, mfaRequired = true } = {}) {
   const expectedOrigin = canonicalOrigin(origin);
   if (typeof kernel?.auth?.handler !== "function" || typeof kernel?.auth?.api?.getSession !== "function" || typeof kernel?.resolvePrincipal !== "function" || typeof pool?.query !== "function" || !UUID.test(organizationId ?? "") || !expectedOrigin || (workspaceHttp !== undefined && (typeof workspaceHttp?.handle !== "function" || workspaceHttp.origin !== expectedOrigin))) throw new TypeError("SESSION_CONFIG_INVALID");
+  if (typeof mfaRequired !== "boolean") throw new TypeError("SESSION_CONFIG_INVALID");
   const expectedHost = new URL(expectedOrigin).host;
   async function membership(userId) {
     const result = await pool.query("SELECT 1 FROM auth_user u JOIN workflow_member m ON m.actor_id=u.id WHERE u.id=$1 AND m.organization_id=$2 AND m.active=true AND m.role=ANY($3::text[]) AND u.\"emailVerified\"=true", [userId, organizationId.toLowerCase(), ROLES]);
@@ -77,7 +78,7 @@ export function createSessionHttp({ kernel, pool, origin, organizationId, worksp
     const found = await kernel.auth.api.getSession({ headers: sessionHeaders(cookie) });
     if (!found?.user?.id) return { state: "SIGN_IN" };
     if (!await membership(found.user.id)) return { forbidden: true };
-    if (found.user.twoFactorEnabled !== true) return { state: "ENROLL_MFA" };
+    if (mfaRequired && found.user.twoFactorEnabled !== true) return { state: "ENROLL_MFA" };
     const principal = await kernel.resolvePrincipal({ headers: sessionHeaders(cookie) });
     return principal?.actorId === found.user.id && principal.organizationId.toLowerCase() === organizationId.toLowerCase() ? { state: "READY" } : { state: "SIGN_IN" };
   }
@@ -94,7 +95,7 @@ export function createSessionHttp({ kernel, pool, origin, organizationId, worksp
     let raw;
     try { raw = await response.json(); } catch { send(req.res, 503, requestId, "AUTH_UNAVAILABLE"); return; }
     let result;
-    if (pathname === "/api/auth/sign-in/email") result = raw?.twoFactorRedirect === true ? { next: "VERIFY_MFA" } : safeAuthSuccess(raw) ? { next: "ENROLL_MFA" } : null;
+    if (pathname === "/api/auth/sign-in/email") result = raw?.twoFactorRedirect === true ? { next: "VERIFY_MFA" } : safeAuthSuccess(raw) ? { next: mfaRequired ? "ENROLL_MFA" : "CHECK_SESSION" } : null;
     else if (pathname === "/api/auth/two-factor/enable") { const setup = safeEnrollment(raw); result = setup && { next: "VERIFY_MFA", ...setup }; }
     else if (pathname === "/api/auth/sign-out") result = raw?.success === true ? { next: "SIGN_IN" } : null;
     else result = safeAuthSuccess(raw) ? { next: "CHECK_SESSION" } : null;
